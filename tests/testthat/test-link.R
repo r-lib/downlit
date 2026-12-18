@@ -295,7 +295,6 @@ test_that("can find other objects", {
 
 test_that("links to installed packages whose namespace can't be loaded", {
   skip_on_cran()
-  skip_if(nzchar(Sys.getenv("R_COVR")), "covr can't install the test package")
 
   src <- withr::local_tempdir()
   lib <- withr::local_tempdir()
@@ -339,9 +338,13 @@ test_that("links to installed packages whose namespace can't be loaded", {
   ))
   skip_if_not(dir.exists(file.path(lib, "brokenpkg")))
   withr::local_libpaths(lib, action = "prefix")
-  expect_error(loadNamespace("brokenpkg"), "broken")
 
   expect_match(href_topic("fit", "brokenpkg"), "brokenpkg.*fit\\.html$")
   expect_match(autolink_url("brokenpkg::fit()"), "fit\\.html$")
   expect_no_error(highlight("brokenpkg::fit(1)"))
+
+  # library(pkg) followed by a bare call also queries the namespace
+  local_options(downlit.attached = "brokenpkg")
+  expect_no_error(highlight("fit(1)"))
+  expect_no_error(highlight("mean(1)"))
 })

@@ -230,7 +230,12 @@ is_reexported <- function(name, package) {
 }
 
 is_exported <- function(name, package) {
-  name %in% getNamespaceExports(ns_env(package))
+  # A namespace that can't be loaded has no exports we can query
+  exports <- tryCatch(
+    getNamespaceExports(ns_env(package)),
+    error = function(cnd) character()
+  )
+  name %in% exports
 }
 
 # If it's a re-exported function, we need to work a little harder to

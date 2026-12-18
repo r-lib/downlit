@@ -1,8 +1,6 @@
 # downlit (development version)
 
-* `href_topic()`, `autolink()` and `highlight()` no longer error on
-  `pkg::fun()` when `pkg` is installed but its namespace can't be loaded. The
-  call is linked to the package's reference page.
+* `href_topic()`, `autolink()` and `highlight()` no longer error on `pkg::fun()` or on code after `library(pkg)` when `pkg` is installed but its namespace can't be loaded. `pkg::fun()` is linked to the package's reference page.
 
 # downlit 0.4.5
 
