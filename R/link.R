@@ -220,8 +220,13 @@ is_reexported <- function(name, package) {
   if (package == "base") {
     return(FALSE)
   }
-  is_imported <- env_has(ns_imports_env(package), name)
-  is_imported && is_exported(name, package)
+  # Checking re-exports loads the namespace. A package that is installed but
+  # can't be loaded (e.g. a broken shared library) can still be linked to, so
+  # treat it as not re-exporting anything.
+  tryCatch(
+    env_has(ns_imports_env(package), name) && is_exported(name, package),
+    error = function(cnd) FALSE
+  )
 }
 
 is_exported <- function(name, package) {

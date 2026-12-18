@@ -292,3 +292,56 @@ test_that("can find other objects", {
     NA_character_
   )
 })
+
+test_that("links to installed packages whose namespace can't be loaded", {
+  skip_on_cran()
+  skip_if(nzchar(Sys.getenv("R_COVR")), "covr can't install the test package")
+
+  src <- withr::local_tempdir()
+  lib <- withr::local_tempdir()
+  pkg <- file.path(src, "brokenpkg")
+  dir.create(file.path(pkg, "R"), recursive = TRUE)
+  dir.create(file.path(pkg, "man"))
+  writeLines(
+    c(
+      "Package: brokenpkg",
+      "Title: Fails To Load",
+      "Version: 0.0.1",
+      "Description: The namespace fails to load.",
+      "License: MIT + file LICENSE"
+    ),
+    file.path(pkg, "DESCRIPTION")
+  )
+  writeLines(c("YEAR: 2026", "COPYRIGHT HOLDER: x"), file.path(pkg, "LICENSE"))
+  writeLines("export(fit)", file.path(pkg, "NAMESPACE"))
+  writeLines(
+    c("fit <- function(x) x", ".onLoad <- function(...) stop('broken')"),
+    file.path(pkg, "R", "fit.R")
+  )
+  writeLines(
+    c(
+      "\\name{fit}",
+      "\\alias{fit}",
+      "\\title{Fit}",
+      "\\usage{fit(x)}",
+      "\\arguments{\\item{x}{x}}",
+      "\\description{Fit.}"
+    ),
+    file.path(pkg, "man", "fit.Rd")
+  )
+  suppressMessages(utils::install.packages(
+    pkg,
+    lib = lib,
+    repos = NULL,
+    type = "source",
+    INSTALL_opts = "--no-test-load",
+    quiet = TRUE
+  ))
+  skip_if_not(dir.exists(file.path(lib, "brokenpkg")))
+  withr::local_libpaths(lib, action = "prefix")
+  expect_error(loadNamespace("brokenpkg"), "broken")
+
+  expect_match(href_topic("fit", "brokenpkg"), "brokenpkg.*fit\\.html$")
+  expect_match(autolink_url("brokenpkg::fit()"), "fit\\.html$")
+  expect_no_error(highlight("brokenpkg::fit(1)"))
+})
