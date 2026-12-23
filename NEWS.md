@@ -1,5 +1,7 @@
 # downlit (development version)
 
+* Autolinking now respects `options(pkgdown.internet = FALSE)`, preserves user-configured `R_CRAN_WEB` and `repos["CRAN"]` values, and fails gracefully when CRAN cannot be reached (#184).
+
 # downlit 0.4.5
 
 * Fix broken test
