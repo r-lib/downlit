@@ -34,10 +34,12 @@ remote_metadata <- function(package) {
 
   if (file.exists(cache_path)) {
     readRDS(cache_path)
-  } else {
+  } else if (has_internet()) {
     meta <- remote_metadata_slow(package)
     saveRDS(meta, cache_path)
     meta
+  } else {
+    NULL
   }
 }
 
@@ -51,6 +53,10 @@ local_metadata <- function(package) {
 }
 
 remote_metadata_slow <- function(package) {
+  if (!has_internet()) {
+    return(NULL)
+  }
+
   urls <- package_urls(package)
 
   for (url in urls) {
@@ -100,7 +106,10 @@ package_urls <- function(package, repos = getOption("repos")) {
   } else {
     # Otherwise try repo metadata, always trying CRAN last
     user_repos <- repos[names2(repos) != "CRAN"]
-    meta <- c(lapply(user_repos, repo_urls), list(CRAN_urls()))
+    if (!has_internet()) {
+      user_repos <- user_repos[is_local_repo(user_repos)]
+    }
+    meta <- c(lapply(user_repos, repo_urls), list(CRAN_urls(repos = repos)))
     urls <- unlist(lapply(meta, function(pkgs) {
       pkgs$URL[match(package, pkgs[["Package"]])]
     }))
@@ -124,7 +133,15 @@ parse_urls <- function(x) {
   sub_special_cases(urls)
 }
 
-# Both memoised in .onLoad
+has_internet <- function() {
+  !isFALSE(getOption("pkgdown.internet"))
+}
+
+is_local_repo <- function(repos) {
+  grepl("^file:", repos)
+}
+
+# repo_urls and CRAN_urls_cached memoised in .onLoad
 repo_urls <- function(repo) {
   # Only works if the repo exposes the URL field in PACKAGES, and most don't
   as.data.frame(
@@ -132,11 +149,49 @@ repo_urls <- function(repo) {
     stringsAsFactors = FALSE
   )
 }
-CRAN_urls <- function() {
+
+CRAN_urls <- function(repos = getOption("repos")) {
+  url <- cran_web_url(repos)
+  if (!has_internet() && !is_local_repo(url)) {
+    return(empty_package_db())
+  }
+
+  CRAN_urls_cached(url)
+}
+
+CRAN_urls_cached <- function(url) {
+  withr::local_envvar(R_CRAN_WEB = url)
+  # Cache failures as empty DB to avoid repeated network timeouts in a session
+  tryCatch(
+    suppressWarnings(tools::CRAN_package_db()),
+    error = function(e) empty_package_db()
+  )
+}
+
+cran_web_url <- function(repos = getOption("repos")) {
+  cran_web <- Sys.getenv("R_CRAN_WEB")
+  if (nzchar(cran_web)) {
+    return(cran_web)
+  }
+
+  if (has_name(repos, "CRAN")) {
+    cran_repo <- repos[["CRAN"]]
+    if (is_string(cran_repo) && nzchar(cran_repo) && cran_repo != "@CRAN@") {
+      return(cran_repo)
+    }
+  }
+
   # Substantially faster to use RStudio mirror: in my testing this reduced
   # download time from ~2s to 0.6s
-  withr::local_envvar(R_CRAN_WEB = "https://cran.rstudio.com")
-  tools::CRAN_package_db()
+  "https://cran.rstudio.com"
+}
+
+empty_package_db <- function() {
+  data.frame(
+    Package = character(),
+    URL = character(),
+    stringsAsFactors = FALSE
+  )
 }
 
 # All rOpenSci repositories have a known pkgdown URL.
