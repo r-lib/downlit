@@ -1,5 +1,7 @@
 # downlit (development version)
 
+* `downlit_md_path()` and `downlit_md_string()` accept custom syntax highlighting class mappings (#188, @RealBhupesh).
+
 # downlit 0.4.5
 
 * Fix broken test

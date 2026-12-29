@@ -64,3 +64,21 @@ test_that("Special package string gets linked", {
     "`{thisisrealltnotapackagename}`\n"
   )
 })
+
+test_that("Markdown code blocks use the requested token classes", {
+  skip_if_not_installed("rmarkdown")
+  skip_if_not(rmarkdown::pandoc_available("2.0"))
+
+  md <- c("> ```r", "> 123", "> ```")
+  path <- withr::local_tempfile()
+  out <- withr::local_tempfile()
+  brio::write_lines(md, path)
+
+  default <- downlit_md_string(md)
+  expect_match(default, "class='m'>123<", fixed = TRUE)
+
+  downlit_md_path(path, out, classes = classes_pandoc())
+  custom <- brio::read_file(out)
+  expect_match(custom, "class='fl'>123<", fixed = TRUE)
+  expect_identical(downlit_md_string(md, classes = classes_pandoc()), custom)
+})
