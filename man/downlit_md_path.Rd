@@ -5,15 +5,18 @@
 \alias{downlit_md_string}
 \title{Syntax highlight and link a md document}
 \usage{
-downlit_md_path(in_path, out_path, format = NULL)
+downlit_md_path(in_path, out_path, format = NULL, classes = classes_chroma())
 
-downlit_md_string(x, format = NULL)
+downlit_md_string(x, format = NULL, classes = classes_chroma())
 }
 \arguments{
 \item{in_path, out_path}{Input and output paths for markdown file.}
 
 \item{format}{Pandoc format; defaults to "gfm" if you have pandoc 2.0.0 or
 greater, otherwise "markdown_github".}
+
+\item{classes}{A mapping of R tokens to CSS classes, as in \code{\link[=highlight]{highlight()}}.
+Defaults to \code{\link[=classes_chroma]{classes_chroma()}}.}
 
 \item{x}{A string containing markdown.}
 }

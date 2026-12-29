@@ -15,6 +15,8 @@
 #' @param x A string containing markdown.
 #' @param format Pandoc format; defaults to "gfm" if you have pandoc 2.0.0 or
 #'   greater, otherwise "markdown_github".
+#' @param classes A mapping of R tokens to CSS classes, as in [highlight()].
+#'   Defaults to [classes_chroma()].
 #' @return `downlit_md_path()` invisibly returns `output_path`;
 #'   `downlit_md_string()` returns a string containing markdown.
 #' @examplesIf rlang::is_installed("rmarkdown")
@@ -26,7 +28,12 @@
 #' # But don't highlight in headings
 #' downlit_md_string("## `base::t`")
 #' }
-downlit_md_path <- function(in_path, out_path, format = NULL) {
+downlit_md_path <- function(
+  in_path,
+  out_path,
+  format = NULL,
+  classes = classes_chroma()
+) {
   check_packages()
 
   ast_path <- tempfile()
@@ -35,7 +42,7 @@ downlit_md_path <- function(in_path, out_path, format = NULL) {
   md2ast(in_path, ast_path, format = format)
 
   ast <- jsonlite::read_json(ast_path)
-  ast$blocks <- transform_code(ast$blocks, ast_version(ast))
+  ast$blocks <- transform_code(ast$blocks, ast_version(ast), classes = classes)
 
   jsonlite::write_json(ast, ast_path, auto_unbox = TRUE, null = "null")
 
@@ -44,14 +51,14 @@ downlit_md_path <- function(in_path, out_path, format = NULL) {
 
 #' @export
 #' @rdname downlit_md_path
-downlit_md_string <- function(x, format = NULL) {
+downlit_md_string <- function(x, format = NULL, classes = classes_chroma()) {
   check_packages()
 
   path <- tempfile()
   on.exit(unlink(path))
 
   brio::write_lines(x, path)
-  downlit_md_path(path, path, format = format)
+  downlit_md_path(path, path, format = format, classes = classes)
   brio::read_file(path)
 }
 
@@ -103,7 +110,7 @@ md_format <- function() {
 
 # Data types at
 # https://hackage.haskell.org/package/pandoc-types-1.20/docs/Text-Pandoc-Definition.html
-transform_code <- function(x, version) {
+transform_code <- function(x, version, classes) {
   stopifnot(is.list(x))
 
   # Blocks that are a list of blocks
@@ -153,7 +160,7 @@ transform_code <- function(x, version) {
   )
 
   if (!is_named(x)) {
-    lapply(x, transform_code, version = version)
+    lapply(x, transform_code, version = version, classes = classes)
   } else {
     if (x$t == "Code") {
       package_name <- extract_curly_package(x$c[[2]])
@@ -172,7 +179,7 @@ transform_code <- function(x, version) {
         }
       }
     } else if (x$t == "CodeBlock") {
-      out <- highlight(x$c[[2]], pre_class = "chroma")
+      out <- highlight(x$c[[2]], classes = classes, pre_class = "chroma")
       if (!is.na(out)) {
         x <- pandoc_raw_block("html", out)
       }
@@ -190,7 +197,7 @@ transform_code <- function(x, version) {
       # SmallCaps [Inline]
       # Note [Block]
       # Underline [Inline] <v1.21>
-      x$c <- lapply(x$c, transform_code, version = version)
+      x$c <- lapply(x$c, transform_code, version = version, classes = classes)
     } else if (x$t %in% block_list2) {
       # OrderedList ListAttributes [[Block]]
       # Quoted QuoteType [Inline]
@@ -199,35 +206,52 @@ transform_code <- function(x, version) {
       # TableHead Attr [Row] <v1.21>
       # TableFoot Attr [Row] <v1.21>
       # Caption (Maybe ShortCaption) [Block] <v1.21>
-      x$c[[2]] <- lapply(x$c[[2]], transform_code, version = version)
+      x$c[[2]] <- lapply(
+        x$c[[2]],
+        transform_code,
+        version = version,
+        classes = classes
+      )
     } else if (x$t %in% "Table") {
       if (version >= "1.21") {
         # Attr Caption [ColSpec] TableHead [TableBody] TableFoot
         x$c[c(2, 4, 5, 6)] <- lapply(
           x$c[c(2, 4, 5, 6)],
           transform_code,
-          version = version
+          version = version,
+          classes = classes
         )
       } else {
         # [Inline] [Alignment] [Double] [TableCell] [[TableCell]]
         x$c[c(1, 4, 5)] <- lapply(
           x$c[c(1, 4, 5)],
           transform_code,
-          version = version
+          version = version,
+          classes = classes
         )
       }
     } else if (x$t %in% "TableBody") {
       # Attr RowHeadColumns [Row] [Row] <v1.21>
-      x$c[c(3, 4)] <- lapply(x$c[c(3, 4)], transform_code, version = version)
+      x$c[c(3, 4)] <- lapply(
+        x$c[c(3, 4)],
+        transform_code,
+        version = version,
+        classes = classes
+      )
     } else if (x$t %in% "Cell") {
       # Attr Alignment RowSpan ColSpan [Block]
-      x$c[[5]] <- lapply(x$c[[5]], transform_code, version = version)
+      x$c[[5]] <- lapply(
+        x$c[[5]],
+        transform_code,
+        version = version,
+        classes = classes
+      )
     } else if (x$t %in% "DefinitionList") {
       # DefinitionList [([Inline], [[Block]])]
       x$c <- lapply(x$c, function(x) {
         list(
-          transform_code(x[[1]], version = version),
-          transform_code(x[[2]], version = version)
+          transform_code(x[[1]], version = version, classes = classes),
+          transform_code(x[[2]], version = version, classes = classes)
         )
       })
     } else if (x$t %in% skip) {} else {
